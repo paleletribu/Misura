@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="it"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#1c1c1e">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icona.svg"><link rel="apple-touch-icon" href="icon-192.png">
+<title>Misura</title>
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:#1c1c1e;color:#fff;font-family:system-ui,sans-serif;overflow:hidden}
+#home{position:absolute;inset:0 0 56px 0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;padding:20px}
+#home h1{margin:0 0 8px;font-size:34px;letter-spacing:.5px}
+.card{width:100%;max-width:420px;background:#2c2c2e;border-radius:18px;padding:20px;border:0;color:#fff;text-align:left;font-size:16px}
+.card b{display:block;font-size:20px;margin-bottom:4px}.card span{color:#aaa;font-size:14px}
+.card.soon{opacity:.5}
+#foot{position:absolute;bottom:62px;width:100%;text-align:center;font-size:11px;color:#777}
+.fr{position:absolute;inset:0 0 56px 0;border:0;width:100%;height:calc(100% - 56px);display:none;background:#000}
+#bar{position:absolute;bottom:0;left:0;right:0;height:56px;display:flex;background:#2c2c2e;touch-action:pan-y}
+#bar button{flex:1;background:none;border:0;color:#aaa;font-size:15px}
+#bar button.on{color:#0a84ff;font-weight:600}
+</style></head><body>
+<div id="home">
+  <h1>📏 Misura</h1>
+  <button class="card" data-go="mappa"><b>🗺️ Mappa</b><span>Misura e disegna sulla mappa satellitare</span></button>
+  <button class="card" data-go="foto"><b>🖼️ Foto</b><span>Misura e disegna su una foto con la scala</span></button>
+  <button class="card" data-go="altezze"><b>📐 Altezze</b><span>Misura cose alte e distanti con la telecamera e l'inclinazione</span></button>
+  <button class="card soon" disabled><b>💳 Carta di credito</b><span>In arrivo: foto con scala da una carta</span></button>
+</div>
+<iframe id="f-mappa" class="fr" title="Mappa" allow="geolocation"></iframe>
+<iframe id="f-foto" class="fr" title="Foto"></iframe>
+<iframe id="f-altezze" class="fr" title="Altezze" allow="camera;accelerometer;gyroscope;magnetometer"></iframe>
+<div id="foot">CxAdGeM_Fp · Mk 2</div>
+<div id="bar"><button data-go="home" class="on">Home</button><button data-go="mappa">Mappa</button><button data-go="foto">Foto</button><button data-go="altezze">Altezze</button></div>
+<script>
+(function(){
+const ORDER=['home','mappa','foto','altezze'];let cur='home';
+const fr={mappa:document.getElementById('f-mappa'),foto:document.getElementById('f-foto'),altezze:document.getElementById('f-altezze')};
+function show(s){
+  cur=s;
+  document.getElementById('home').style.display=s==='home'?'flex':'none';
+  document.getElementById('foot').style.display=s==='home'?'block':'none';
+  for(const k in fr){
+    const f=fr[k];
+    if(k===s){if(!f.src){f.src=k+'.html';f.addEventListener('load',()=>{try{f.contentWindow.postMessage({misuraTab:cur},'*')}catch(e){}},{once:true})}f.style.display='block';try{f.contentWindow.dispatchEvent(new Event('resize'))}catch(e){}}
+    else f.style.display='none';
+    try{if(f.contentWindow)f.contentWindow.postMessage({misuraTab:s},'*')}catch(e){}
+  }
+  document.querySelectorAll('#bar button').forEach(b=>b.classList.toggle('on',b.dataset.go===s));
+}
+function go(s){
+  if(s===cur)return;
+  if(s==='home'){history.back();return}
+  if(cur==='home')history.pushState({s:s},'');else history.replaceState({s:s},'');
+  show(s);
+}
+history.replaceState({s:'home'},'');
+window.addEventListener('popstate',()=>show('home'));
+document.querySelectorAll('[data-go]').forEach(b=>b.addEventListener('click',()=>{if(!b.disabled)go(b.dataset.go)}));
+/* swipe sulla barra in basso: passa da una schermata all'altra */
+let x0=null,y0=0;const bar=document.getElementById('bar');
+bar.addEventListener('touchstart',e=>{x0=e.touches[0].clientX;y0=e.touches[0].clientY},{passive:true});
+bar.addEventListener('touchend',e=>{
+  if(x0===null)return;const dx=e.changedTouches[0].clientX-x0,dy=e.changedTouches[0].clientY-y0;x0=null;
+  if(Math.abs(dx)<50||Math.abs(dx)<Math.abs(dy)*1.5)return;
+  const i=ORDER.indexOf(cur)+(dx<0?1:-1);
+  if(i>=0&&i<ORDER.length)go(ORDER[i]);
+},{passive:true});
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+})();
+</script></body></html>

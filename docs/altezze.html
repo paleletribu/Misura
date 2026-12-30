@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="it"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Altezze</title>
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:#000;color:#fff;font-family:system-ui,sans-serif;overflow:hidden}
+video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;background:#111}
+#cross{position:absolute;left:50%;top:42%;width:90px;height:90px;margin:-45px 0 0 -45px;pointer-events:none}
+#cross:before,#cross:after{content:"";position:absolute;background:#ffd60a}
+#cross:before{left:44px;top:0;width:2px;height:90px}#cross:after{top:44px;left:0;height:2px;width:90px}
+#cross i{position:absolute;inset:30px;border:2px solid #ffd60a;border-radius:50%}
+#hud{position:absolute;top:8px;left:8px;right:8px;display:flex;gap:8px;align-items:flex-start}
+.pill{background:rgba(0,0,0,.65);border-radius:12px;padding:8px 12px;font-size:15px}
+#ang{font-size:28px;font-weight:700;font-variant-numeric:tabular-nums}
+#panel{position:absolute;left:0;right:0;bottom:0;background:rgba(28,28,30,.94);padding:12px;display:flex;flex-direction:column;gap:8px}
+.row{display:flex;gap:8px}
+button{border:0;border-radius:12px;padding:12px;font-size:16px;background:#3a3a3c;color:#fff}
+button.p{background:#0a84ff}button.g{background:#30d158;color:#000}
+.row button{flex:1}
+#res{font-size:18px;line-height:1.4}
+#res b{font-size:26px;color:#ffd60a}
+small{color:#aaa}
+input{background:#2c2c2e;border:0;color:#fff;border-radius:10px;padding:10px;font-size:16px;width:100%}
+.ov{position:absolute;inset:0;background:rgba(0,0,0,.92);display:none;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:20px;text-align:center}
+#foot{position:absolute;bottom:2px;right:8px;font-size:10px;color:#666}
+#tut{background:#101012;justify-content:flex-start;padding:10px}
+#cv3{width:100%;flex:1;min-height:0;border-radius:14px;background:#17171a}
+#cap{font-size:17px;line-height:1.35;min-height:70px}
+#dots{display:flex;gap:6px}#dots i{width:8px;height:8px;border-radius:4px;background:#444}#dots i.on{background:#ffd60a}
+</style></head><body>
+<video id="v" autoplay playsinline muted></video>
+<div id="cross"><i></i></div>
+<div id="hud"><div class="pill"><div id="ang">--°</div><small id="angs">inclinazione</small></div><div class="pill" style="margin-left:auto"><small>occhi da terra</small><br><b id="eyeTxt">--</b> <button id="chg" style="padding:2px 8px;font-size:13px">cambia</button> <button id="help" style="padding:2px 8px;font-size:13px">?</button></div></div>
+<div id="panel">
+  <div id="res"><small>Metti il mirino sulla <b style="font-size:inherit">base</b> e premi Base, poi sulla <b style="font-size:inherit">cima</b> e premi Cima.</small></div>
+  <div class="row"><button class="p" id="bBase">1 · Base</button><button class="p" id="bTop">2 · Cima</button><button id="bReset">Azzera</button></div>
+  <div class="row"><input id="dist" inputmode="decimal" placeholder="Distanza nota in metri (se la base non si vede)"></div>
+</div>
+<div id="foot">CxAdGeM_Fp · Mk 2</div>
+
+<div class="ov" id="ask"><div style="font-size:22px;font-weight:700">Quanto sei alto?</div>
+ <small>Serve una volta sola. Da qui calcolo l'altezza dei tuoi occhi, dove tieni il telefono.</small>
+ <div style="width:200px"><input id="hCm" inputmode="numeric" placeholder="Altezza in cm, es. 175"></div>
+ <small id="eyeHint"></small>
+ <div style="width:200px"><input id="eyeCm" inputmode="numeric" placeholder="Occhi da terra in cm"></div>
+ <button class="p" id="askOk" style="width:200px">Avanti</button></div>
+
+<div class="ov" id="tut"><canvas id="cv3"></canvas><div id="cap"></div><div id="dots"></div>
+ <div class="row" style="width:100%"><button id="tPrev">Indietro</button><button id="tNext" class="p">Avanti</button><button id="tSkip">Chiudi</button></div></div>
+
+<script>
+(function(){
+"use strict";
+const $=id=>document.getElementById(id);
+const ls={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
+const nf=(v,d)=>v.toFixed(d).replace('.',',');
+let eye=parseFloat(ls.get('alt_eye'))||0; // metri
+let elev=0, base=null, top=null, stream=null, active=false;
+
+/* ---------- altezza dell'utente ---------- */
+function eyeShow(){$('eyeTxt').textContent=eye?nf(eye,2)+' m':'--'}
+function openAsk(then){
+  $('ask').style.display='flex';
+  const h=$('hCm'),e=$('eyeCm');
+  h.value=eye?String(Math.round(eye*100+10)):'';e.value=eye?String(Math.round(eye*100)):'';
+  $('eyeHint').textContent='Di solito gli occhi sono 10-12 cm sotto la testa: lo calcolo io, puoi correggerlo.';
+  h.oninput=()=>{const v=parseFloat(h.value);if(v>50&&v<250)e.value=String(Math.round(v-10))};
+  $('askOk').onclick=()=>{const v=parseFloat(e.value);if(!(v>50&&v<250)){e.focus();return}
+    eye=v/100;ls.set('alt_eye',String(eye));eyeShow();$('ask').style.display='none';recalc();if(then)then()};
+}
+$('chg').onclick=()=>openAsk();
+
+/* ---------- sensore di inclinazione ---------- */
+// telefono in verticale: beta=90 quando la camera guarda l'orizzonte; sale verso 180 guardando in alto
+function onOri(e){
+  if(e.beta==null)return;
+  elev=e.beta-90;
+  const bad=Math.abs(e.gamma||0)>25;
+  $('ang').textContent=(elev>=0?'+':'')+nf(elev,1)+'°';
+  $('angs').textContent=bad?'raddrizza il telefono (non storto)':(elev>=0?'sopra l’orizzonte':'sotto l’orizzonte');
+  $('angs').style.color=bad?'#ff453a':'#aaa';
+}
+async function startSensors(){
+  try{if(window.DeviceOrientationEvent&&DeviceOrientationEvent.requestPermission){await DeviceOrientationEvent.requestPermission()}}catch(e){}
+  window.addEventListener('deviceorientation',onOri);
+}
+async function startCam(){
+  if(stream)return;
+  try{stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'}},audio:false});$('v').srcObject=stream}catch(e){}
+}
+function stopCam(){if(stream){stream.getTracks().forEach(t=>t.stop());stream=null;$('v').srcObject=null}}
+
+/* ---------- calcolo ---------- */
+const rad=d=>d*Math.PI/180;
+function recalc(){
+  const r=$('res');
+  if(!eye){r.innerHTML='<small>Imposta prima la tua altezza.</small>';return}
+  const dn=parseFloat(($('dist').value||'').replace(',','.'));
+  let d=null,H=null,msg='';
+  if(base!=null){
+    if(base>=-1){msg='La base deve stare <b style="font-size:inherit">sotto</b> l’orizzonte: abbassa il mirino.';}
+    else d=eye/Math.tan(rad(-base));
+  }
+  if(d==null&&dn>0)d=dn;
+  if(top!=null&&d!=null){H=eye+d*Math.tan(rad(top));}
+  let h='';
+  if(d!=null)h+='Distanza: <b>'+nf(d,1)+' m</b>'+(base==null?' <small>(inserita)</small>':'')+'<br>';
+  if(H!=null)h+='Altezza: <b>'+nf(H,2)+' m</b><br><small>errore tipico: pochi percento; peggio se sei molto vicino o il terreno non è pari</small>';
+  if(!h)h=msg||'<small>Metti il mirino sulla <b style="font-size:inherit">base</b> e premi Base, poi sulla <b style="font-size:inherit">cima</b> e premi Cima.</small>';
+  else if(msg)h+=msg;
+  r.innerHTML=h;
+}
+$('bBase').onclick=()=>{base=elev;recalc()};
+$('bTop').onclick=()=>{top=elev;recalc()};
+$('bReset').onclick=()=>{base=null;top=null;$('dist').value='';recalc()};
+$('dist').oninput=recalc;
+
+/* ---------- animazione 3D (proiezione prospettica fatta a mano) ---------- */
+const cv=$('cv3'),cx=cv.getContext('2d');
+const STEPS=[
+ {t:'Mettiti in piedi a qualche metro dall’oggetto. Tieni il telefono dritto, davanti agli occhi: è da lì che misuro tutto.'},
+ {t:'1 · Punta il mirino sulla BASE e premi “Base”. Il telefono legge quanto stai guardando in basso (angolo α): da lì ricavo la distanza.'},
+ {t:'2 · Alza il telefono sulla CIMA e premi “Cima”. Leggo l’angolo verso l’alto (β): da lì ricavo l’altezza sopra i tuoi occhi.'},
+ {t:'Altezza = occhi + distanza × tan β. Fatto! Se la base è nascosta, scrivi tu la distanza e premi solo “Cima”.'}
+];
+let ts=0,tt=0,tlast=0,traf=0,tauto=0;
+function P(p,az,w,h){ // y su; camera orbita attorno al centro
+  const ca=Math.cos(az),sa=Math.sin(az);
+  let x=(p[0]-7.5)*ca-p[2]*sa, z=(p[0]-7.5)*sa+p[2]*ca, y=p[1]-3.5;
+  const pt=0.38,cp=Math.cos(pt),sp=Math.sin(pt);
+  const y2=y*cp-z*sp, z2=y*sp+z*cp+25;
+  const f=Math.min(w,h*1.25)*1.25/z2;
+  return [w/2+x*f, h*0.58-y2*f, f];
+}
+function line(a,b,az,w,h,col,wd){const p=P(a,az,w,h),q=P(b,az,w,h);cx.strokeStyle=col;cx.lineWidth=wd||2;cx.beginPath();cx.moveTo(p[0],p[1]);cx.lineTo(q[0],q[1]);cx.stroke()}
+function lerp(a,b,t){return [a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t,a[2]+(b[2]-a[2])*t]}
+function label(p,s,az,w,h,col){const q=P(p,az,w,h);cx.fillStyle=col||'#fff';cx.font='bold '+Math.max(13,Math.round(w/22))+'px system-ui';cx.textAlign='center';cx.fillText(s,q[0],q[1])}
+function draw(now){
+  if(!tlast)tlast=now;const dt=Math.min(.05,(now-tlast)/1000);tlast=now;tt+=dt;
+  const w=cv.clientWidth,h=cv.clientHeight;if(cv.width!==w*devicePixelRatio){cv.width=w*devicePixelRatio;cv.height=h*devicePixelRatio}
+  cx.setTransform(devicePixelRatio,0,0,devicePixelRatio,0,0);cx.clearRect(0,0,w,h);
+  const az=-0.35+Math.sin(tt*0.35)*0.35;
+  // suolo
+  cx.lineWidth=1;
+  for(let i=-2;i<=14;i+=2){line([i,0,-3],[i,0,5],az,w,h,'#2d2d33',1)}
+  for(let k=-3;k<=5;k+=2){line([-2,0,k],[14,0,k],az,w,h,'#2d2d33',1)}
+  // edificio (alto 8 m) a x=12
+  const BX=12,BH=8,hw=1.5;
+  const bc=[[BX-hw,0,-hw],[BX+hw,0,-hw],[BX+hw,0,hw],[BX-hw,0,hw]];
+  for(let i=0;i<4;i++){const a=bc[i],b=bc[(i+1)%4];line(a,b,az,w,h,'#6e6e78',2);line([a[0],BH,a[2]],[b[0],BH,b[2]],az,w,h,'#6e6e78',2);line(a,[a[0],BH,a[2]],az,w,h,'#6e6e78',2)}
+  // persona a x=2: 1,75 m, occhi 1,65 m
+  const X0=2,EY=1.65;
+  line([X0,0,0],[X0,1.45,0],az,w,h,'#ddd',4);
+  line([X0,1.45,0],[X0,1.75,0],az,w,h,'#ddd',9);
+  line([X0,1.1,0],[X0+.5,1.35,0],az,w,h,'#ddd',3);
+  const eyeP=[X0+.1,EY,0];
+  // telefono
+  line([X0+.45,EY-.2,0],[X0+.45,EY+.2,0],az,w,h,'#0a84ff',6);
+  const baseP=[BX-hw,0,0],topP=[BX-hw,BH,0];
+  const prog=Math.min(1,tt*0.9);
+  if(ts===0){label([X0,2.6,0],'tu · occhi '+nf(EY,2)+' m',az,w,h,'#ffd60a')}
+  if(ts>=1){
+    const e=lerp(eyeP,baseP,ts===1?prog:1);line(eyeP,e,az,w,h,'#ff453a',3);
+    line([X0,0,0.0],[BX-hw,0,0],az,w,h,'#ff453a55',2);
+    label([ (X0+BX)/2,-0.7,0],'distanza',az,w,h,'#ff453a');
+    label([X0+2.0,0.55,0],'α',az,w,h,'#ff453a');
+  }
+  if(ts>=2){
+    const e=lerp(eyeP,topP,ts===2?prog:1);line(eyeP,e,az,w,h,'#30d158',3);
+    line([X0+.1,EY,0],[BX-hw,EY,0],az,w,h,'#30d15888',1);
+    label([X0+3.0,EY+.55,0],'β',az,w,h,'#30d158');
+  }
+  if(ts>=3){
+    line([BX+hw+.8,0,0],[BX+hw+.8,BH,0],az,w,h,'#ffd60a',4);
+    label([BX+hw+.8,BH+.7,0],'altezza',az,w,h,'#ffd60a');
+  }
+  traf=requestAnimationFrame(draw);
+}
+function showStep(){
+  tt=0;$('cap').textContent=STEPS[ts].t;
+  $('dots').innerHTML=STEPS.map((_,i)=>'<i class="'+(i===ts?'on':'')+'"></i>').join('');
+  $('tPrev').style.visibility=ts?'visible':'hidden';$('tNext').textContent=ts===STEPS.length-1?'Fine':'Avanti';
+}
+function openTut(){ts=0;tlast=0;$('tut').style.display='flex';showStep();cancelAnimationFrame(traf);traf=requestAnimationFrame(draw)}
+function endTut(){cancelAnimationFrame(traf);$('tut').style.display='none';ls.set('alt_tut','1')}
+$('tNext').onclick=()=>{if(ts<STEPS.length-1){ts++;showStep()}else endTut()};
+$('tPrev').onclick=()=>{if(ts>0){ts--;showStep()}};
+$('tSkip').onclick=endTut;
+$('help').onclick=openTut;
+
+/* ---------- avvio e dialogo con la pagina principale ---------- */
+function activate(on){
+  active=on;
+  if(on){startCam();startSensors();
+    if(!eye)openAsk(()=>{if(!ls.get('alt_tut'))openTut()});
+    else if(!ls.get('alt_tut'))openTut();}
+  else{stopCam();window.removeEventListener('deviceorientation',onOri)}
+}
+window.addEventListener('message',e=>{if(e.data&&e.data.misuraTab!==undefined)activate(e.data.misuraTab==='altezze')});
+eyeShow();recalc();
+if(top===window||window.parent===window)activate(true);
+})();
+</script></body></html>
