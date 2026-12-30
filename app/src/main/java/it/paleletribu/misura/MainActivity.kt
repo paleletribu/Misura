@@ -20,7 +20,7 @@ import androidx.activity.OnBackPressedCallback
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.content.ContextCompat
 
-private const val PAGINA = "https://paleletribu.github.io/misura/"
+private const val PAGINA = "https://paleletribu.github.io/Misura/"
 private const val HOST = "paleletribu.github.io"
 
 class MainActivity : ComponentActivity() {
@@ -69,7 +69,7 @@ class MainActivity : ComponentActivity() {
                     try {
                         startActivity(Intent.parseUri(u.toString(), Intent.URI_INTENT_SCHEME))
                     } catch (e: Exception) {
-                        try { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://paleletribu.github.io/misura/ar.html"))) } catch (e2: Exception) {}
+                        try { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://paleletribu.github.io/Misura/ar.html"))) } catch (e2: Exception) {}
                     }
                     return true
                 }
