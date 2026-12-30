@@ -24,17 +24,19 @@ html,body{margin:0;height:100%;background:#1c1c1e;color:#fff;font-family:system-
   <button class="card" data-go="mappa"><b>🗺️ Mappa</b><span>Misura e disegna sulla mappa satellitare</span></button>
   <button class="card" data-go="foto"><b>🖼️ Foto</b><span>Misura e disegna su una foto con la scala</span></button>
   <button class="card" data-go="altezze"><b>📐 Altezze</b><span>Misura cose alte e distanti con la telecamera e l'inclinazione</span></button>
+  <button class="card" data-go="ar"><b>🧊 Realtà aumentata</b><span>Tocca punti sul pavimento o sui muri: distanze, area e perimetro</span></button>
   <button class="card soon" disabled><b>💳 Carta di credito</b><span>In arrivo: foto con scala da una carta</span></button>
 </div>
 <iframe id="f-mappa" class="fr" title="Mappa" allow="geolocation"></iframe>
 <iframe id="f-foto" class="fr" title="Foto"></iframe>
+<iframe id="f-ar" class="fr" title="AR" allow="camera;xr-spatial-tracking;accelerometer;gyroscope"></iframe>
 <iframe id="f-altezze" class="fr" title="Altezze" allow="camera;accelerometer;gyroscope;magnetometer"></iframe>
-<div id="foot">CxAdGeM_Fp · Mk 2</div>
-<div id="bar"><button data-go="home" class="on">Home</button><button data-go="mappa">Mappa</button><button data-go="foto">Foto</button><button data-go="altezze">Altezze</button></div>
+<div id="foot">CxAdGeM_Fp · Mk 3</div>
+<div id="bar"><button data-go="home" class="on">Home</button><button data-go="mappa">Mappa</button><button data-go="foto">Foto</button><button data-go="altezze">Altezze</button><button data-go="ar">AR</button></div>
 <script>
 (function(){
-const ORDER=['home','mappa','foto','altezze'];let cur='home';
-const fr={mappa:document.getElementById('f-mappa'),foto:document.getElementById('f-foto'),altezze:document.getElementById('f-altezze')};
+const ORDER=['home','mappa','foto','altezze','ar'];let cur='home';
+const fr={mappa:document.getElementById('f-mappa'),foto:document.getElementById('f-foto'),altezze:document.getElementById('f-altezze'),ar:document.getElementById('f-ar')};
 function show(s){
   cur=s;
   document.getElementById('home').style.display=s==='home'?'flex':'none';
